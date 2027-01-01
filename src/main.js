@@ -18,6 +18,12 @@ import { Aura } from './aura.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('view');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Getting ready is cut into small pieces with a breath between them, so the browser never thinks the page has hung and the loading line keeps moving.
+// A message, not a timer: timers crawl when the page opens in a background tab.
+const post = new MessageChannel(), waiting = []; post.port1.onmessage = () => waiting.shift()?.();
+const breathe = () => new Promise((r) => { waiting.push(r); post.port2.postMessage(0); });
+const ready = async (part) => { if ($('fill')) $('fill').style.transform = `scaleX(${clamp(part, 0, 1)})`; await breathe(); };
+await ready(0.04);
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
 catch (e) { document.body.className = 'broken'; throw e; }
@@ -26,12 +32,20 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); documen
 const painter = new Painter(renderer), sound = new Sound();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 6000);
 const world = new THREE.Scene(), glow = new THREE.Scene();
-const sky = makeSky(), ocean = makeOcean(), sierra = makeSierra(), puffs = bakePuffs(renderer), clouds = new Clouds(puffs), bolt = new Lightning();
+await ready(0.07); const sky = makeSky(), ocean = makeOcean(), sierra = makeSierra(); await ready(0.10);
+const puffs = bakePuffs(renderer), clouds = new Clouds(puffs), bolt = new Lightning();
 world.add(sky, ocean, sierra, clouds, bolt); bolt.gentle = calm;
 const weather = makeWeather(3200), current = makeCurrent(), sprites = new Sprites(1000), aura = new Aura(sprites, camera);
 glow.add(weather, current, sprites, aura.front);
-const fall = new Fall({ world, glow, tex: puffs, sprites, camera, sound, say, sierra, sky, ocean, calm, aura });
-const melt = new Trickle({ world, glow, hero: fall.hero, sprites, camera, sound, say, sky, ocean, sierra, calm, aura }), dam = new Dam({ world, glow, hero: fall.hero, sprites, camera, sound, say, sky, ocean, sierra, calm, aura }), river = new River({ world, glow, hero: fall.hero, sprites, camera, sound, say, sky, ocean, sierra, calm, aura }), delta = new Delta({ world, glow, hero: fall.hero, sprites, camera, sound, say, sky, ocean, sierra, calm, aura }), canal = new Aqueduct({ world, glow, hero: fall.hero, sprites, camera, sound, say, sky, ocean, sierra, calm, aura }), MOONLIT = new THREE.Color(0.30, 0.44, 0.72), DUSK = new THREE.Color(0.62, 0.36, 0.30), GOLD = new THREE.Color(0.80, 0.62, 0.38), DAWN = new THREE.Color(0.62, 0.52, 0.46), DEEP = new THREE.Color(0.02, 0.11, 0.16), SILT = new THREE.Color(0.30, 0.62, 0.66), MOTE = new THREE.Color(1.0, 0.85, 0.55), FLURRY = new THREE.Color(0.62, 0.72, 0.86);
+await ready(0.13); const fall = new Fall({ world, glow, tex: puffs, sprites, camera, sound, say, sierra, sky, ocean, calm, aura });
+const kit = { world, glow, hero: fall.hero, sprites, camera, sound, say, sky, ocean, sierra, calm, aura };
+await ready(0.16); const melt = new Trickle(kit);
+await ready(0.19); const dam = new Dam(kit);
+await ready(0.22); const river = new River(kit);
+await ready(0.25); const delta = new Delta(kit);
+await ready(0.28); const canal = new Aqueduct(kit);
+await ready(0.32);
+const MOONLIT = new THREE.Color(0.30, 0.44, 0.72), DUSK = new THREE.Color(0.62, 0.36, 0.30), GOLD = new THREE.Color(0.80, 0.62, 0.38), DAWN = new THREE.Color(0.62, 0.52, 0.46), DEEP = new THREE.Color(0.02, 0.11, 0.16), SILT = new THREE.Color(0.30, 0.62, 0.66), MOTE = new THREE.Color(1.0, 0.85, 0.55), FLURRY = new THREE.Color(0.62, 0.72, 0.86);
 for (const c of [fall, melt, dam, river, delta, canal]) c.quiet = () => hold.left > 0, c.beat = (key, text, secs, how) => { if (c.told[key]) return; c.told[key] = true; c.until = 0; beat(text, secs, how); };
 const INK = new THREE.Color(0.05, 0.07, 0.12), MIST = new THREE.Color(0.60, 0.66, 0.76);   // fade to dark for words, to pale when a cloud swallows you
 
@@ -269,14 +283,32 @@ function tune(ms) {
   slow = avg > 20.5 ? slow + 1 : 0; if (slow > 2 && tier < TIERS.length - 1) { before = avg; setTier(tier + 1); }
 }
 // Time the heaviest view with nothing on screen yet, and keep the sharpest level that leaves some room. Medium is the goal, so it only has to fit.
-const frameTime = () => { const gl = renderer.getContext(), px = new Uint8Array(4), one = () => { step(0.016); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; for (let i = 0; i < 6; i++) one(); const t = performance.now(); let n = 0; while (n < 10 && performance.now() - t < 400) { one(); n++; } return (performance.now() - t) / n; };
-function measure(time = frameTime) {
+const frameTime = () => { const gl = renderer.getContext(), px = new Uint8Array(4), one = () => { step(0.016); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; for (let i = 0; i < 6; i++) { const t = performance.now(); one(); const ms = performance.now() - t; if (i > 1 && ms > 100) return ms; } const t = performance.now(); let n = 0;   // hopelessly slow: no need to ask again
+  while (n < 10 && performance.now() - t < 400) { one(); n++; } return (performance.now() - t) / n; };
+function measure(time = frameTime) { for (const _ of measuring(time)); }
+function* measuring(time = frameTime) {   // pauses between levels
   const stage = () => { reset(); st.mode = 'fly'; st.s = 1000; st.gathered = 30; st.speed = 30; }, fits = (t) => { setTier(t); stage(); return time(t) < (t < 2 ? 13 : 16);  };
-  let t = 2; if (fits(t)) while (t > 0 && fits(t - 1)) t--; else { t++; while (t < TIERS.length - 1 && !fits(t)) t++; }
+  let t = 2; if (fits(t)) { yield; while (t > 0 && fits(t - 1)) { t--; yield; } } else { yield; t++; while (t < TIERS.length - 1 && !fits(t)) { t++; yield; } }
   capped = false; before = 0; reset(); setTier(t); remember();
 }
 function screenRate() { return new Promise((done) => { const t = []; const tick = (now) => { t.push(now); if (t.length < 70) return requestAnimationFrame(tick); const gaps = t.slice(1).map((v, i) => v - t[i]).slice(20).sort((a, b) => a - b); done(Math.round(1000 / gaps[gaps.length >> 1])); }; requestAnimationFrame(tick); }); }
-function warmUp() { for (const f of ['snow', 'rain']) { reset(); dropAs(f); fall.s = 400; step(0.016); draw(); } reset(); st.mode = 'fly'; thaw(); for (const at of [300, 900]) { melt.s = at; step(0.016); draw(); } sink(); for (const at of [60, 300, 600, dam.S.scroll + 60, dam.S.runner, dam.S.top + 30]) { dam.s = at; step(0.016); draw(); } wake(); for (const at of [120, 1300, 1760]) for (const y of [-6, 5]) { river.t = 9; river.s = at; river.y = y; river.air = y > 0 ? 0.1 : 0; river.lift = y > 0 ? 1 : 0; step(0.016); draw(); } braid(); step(0.016); draw(); for (const [at, w] of [[300, 0], [890, 0], [1400, 1], [2100, 1], [1400, -1], [1600, -1], [1900, -1], [2140, -1]]) { delta.t = 9; delta.way = w; delta.s = at; step(0.016); draw(); } skim(); for (const [at, w] of [[0, 0], [830, 0], [1300, 0], [1800, 0], [3100, 0], [3700, 0], [3700, 1], [4300, 2], [4700, 0], [1500, 3]]) for (const y of [1, -8]) { canal.t = 9; canal.way = w; canal.s = at; canal.y = y; canal.lift = y > 0 ? 1 : 0; step(0.016); draw(); } for (const w of [2, 3]) { skim(); Object.assign(canal, { t: 9, way: w, s: w === 2 ? 4650 : 1700, landed: true, rest: 8 }); step(0.016); draw(); if (w === 2) { canal.under.q = 560; step(0.016); draw(); } else for (const n of [1, 2, 3]) { canal.works.enter(n); step(0.016); draw(); } } reset(); }   // so The Fall starts without a hitch
+const LOOKS = 51;
+function warmUp() { for (const _ of warming()); }
+function* warming() { for (const f of ['snow', 'rain']) { reset(); dropAs(f); fall.s = 400; step(0.016); draw(); yield; } reset(); st.mode = 'fly'; thaw(); for (const at of [300, 900]) { melt.s = at; step(0.016); draw(); yield; } sink(); for (const at of [60, 300, 600, dam.S.scroll + 60, dam.S.runner, dam.S.top + 30]) { dam.s = at; step(0.016); draw(); yield; } wake(); for (const at of [120, 1300, 1760]) for (const y of [-6, 5]) { river.t = 9; river.s = at; river.y = y; river.air = y > 0 ? 0.1 : 0; river.lift = y > 0 ? 1 : 0; step(0.016); draw(); yield; } braid(); step(0.016); draw(); yield; for (const [at, w] of [[300, 0], [890, 0], [1400, 1], [2100, 1], [1400, -1], [1600, -1], [1900, -1], [2140, -1]]) { delta.t = 9; delta.way = w; delta.s = at; step(0.016); draw(); yield; } skim(); for (const [at, w] of [[0, 0], [830, 0], [1300, 0], [1800, 0], [3100, 0], [3700, 0], [3700, 1], [4300, 2], [4700, 0], [1500, 3]]) for (const y of [1, -8]) { canal.t = 9; canal.way = w; canal.s = at; canal.y = y; canal.lift = y > 0 ? 1 : 0; step(0.016); draw(); yield; } for (const w of [2, 3]) { skim(); Object.assign(canal, { t: 9, way: w, s: w === 2 ? 4650 : 1700, landed: true, rest: 8 }); step(0.016); draw(); yield; if (w === 2) { canal.under.q = 560; step(0.016); draw(); yield; } else for (const n of [1, 2, 3]) { canal.works.enter(n); step(0.016); draw(); yield; } } reset(); }   // one look at everything, so no chapter starts with a hitch
+// Hand every shader to the graphics driver at once and wait for it without holding up the page. Drawing first would make the page wait for each one in turn, which takes many seconds on a first visit.
+async function shaders(from, to) {
+  renderer.setRenderTarget(painter.raw); renderer.compile(world, camera); await breathe();
+  renderer.setRenderTarget(null); renderer.compile(glow, camera); await breathe(); painter.compile?.();   // browsers keep files for ten minutes, so an older neighbour may turn up
+ 
+  const all = [...renderer.info.programs]; for (let left = all; left.length;) { left = left.filter((q) => !q.isReady()); await ready(lerp(to, from, left.length / all.length)); if (left.length) await new Promise((r) => setTimeout(r, 30)); }
+}
+async function getReady() {
+  testing = true;   // nothing can start or pause until the title is up
+  await shaders(0.34, 0.66); painter.resize(innerWidth >> 3, innerHeight >> 3, tier); let n = 0;   // small pictures: this is only to get everything loaded
+  for (const _ of warming()) await ready(lerp(0.66, 0.92, Math.min(1, ++n / LOOKS)));
+  const t = recall(); if (t >= 0) setTier(t); else { n = 0; for (const _ of measuring()) await ready(0.92 + 0.02 * ++n); }
+  await ready(1); testing = false;
+}
 
 // --- Speed test: draw the heaviest views at every level and time them properly ---
 const chip = () => { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER); };
@@ -321,8 +353,8 @@ let last = 0;
 function draw() { EYE_AT.copy(camera.position); painter.finish.uniforms.fade.value = st.fade; painter.render(world, camera, glow, calm ? 0 : st.t); }
 function loop(now) { requestAnimationFrame(loop); if (paused || testing || window.__manual) { last = 0; return; } const ms = last ? now - last : 16; last = now; tune(ms); step(Math.min(ms / 1000, 0.05)); draw(); }
 applyBrush(); resize();
-if (!window.__manual) { warmUp(); const t = recall(); if (t < 0) measure(); else setTier(t); }
-step(0.016); draw(); document.body.classList.add('ready'); requestAnimationFrame(loop);
+if (!window.__manual) await getReady();
+step(0.016); draw(); document.body.classList.remove('loading'); document.body.classList.add('ready'); requestAnimationFrame(loop);
 
 // Hooks for automated checks
 window.storm = { painter, low, canal, lineAt: canalLine, skim, delta, braid, dam, sink, river, wake, glims, applyBrush, setBrush(s, d) { painter.finish.uniforms.strength.value = s; painter.finish.uniforms.drift.value = d; }, fall, melt, thaw, beginFall, get state() { return st; }, step, draw, begin, setTier, tune, speedTest, measure, recall, warmUp, get tier() { return tier; }, frameAt, currentX, currentY, wisps };

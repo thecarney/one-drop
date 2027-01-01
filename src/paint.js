@@ -84,6 +84,7 @@ export class Painter {
     this.half = [1 / hw, 1 / hh]; this.kuwahara.uniforms.radius.value = T.radius; this.finish.uniforms.res.value.set(w, h);
   }
   pass(m, target) { this.quad.material = m; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
+  compile() { for (const m of [this.lay, this.grade, this.tensor, this.blur, this.settle, this.kuwahara, this.finish]) { this.quad.material = m; this.r.setRenderTarget(m === this.finish ? null : m === this.lay ? this.raw : this.ta); this.r.compile(this.scene, this.cam); } this.r.setRenderTarget(null); }
   render(scene, camera, overlay, time) {
     shared.uGrainPx.value = (2 * Math.tan((camera.fov * Math.PI) / 360) * 2.0) / this.sceneH;
     const r = this.r; r.autoClear = true; r.setRenderTarget(this.raw); camera.layers.set(0); this.stage = 'solid'; r.render(scene, camera);

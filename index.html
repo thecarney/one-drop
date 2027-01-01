@@ -43,10 +43,16 @@ nav button{padding:0 12px;opacity:.8}nav button:hover{opacity:1}
 #test{width:100%;border:1px solid #f8ead8;border-radius:99px;margin-top:12px}#results{white-space:pre-line;font:14px/1.6 system-ui,sans-serif;margin-top:8px}
 #first{width:100%;background:#f8ead8;color:#1c2338;border-radius:99px}#panel small{display:block;text-align:center;margin-top:6px;font-size:14px;opacity:.8}
 #broken{display:none;position:fixed;inset:0;place-content:center;text-align:center;padding:24px;background:#141b30}.broken #broken{display:grid}
-@media(prefers-reduced-motion:reduce){.card,#hint,#beat,body::before,body::after{transition-duration:.01s}}
+#load{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:30px;background:radial-gradient(circle at 50% 42%,#2b3a5e,#0d1220 62%);opacity:0;visibility:hidden;transition:opacity 1.2s,visibility 1.2s}
+.loading:not(.ready) #load{opacity:1;visibility:visible;transition:none}
+#load i{width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 0 22px 8px #bfe0ff,0 0 70px 26px #7fb4ff88;animation:breathe 2.6s ease-in-out infinite alternate}
+@keyframes breathe{from{transform:scale(.8);opacity:.7}to{transform:scale(1.12);opacity:1}}
+#load p{margin:18px 0 0;font-size:21px}#bar{width:min(280px,70vw);height:3px;border-radius:3px;background:#f6efe62e;overflow:hidden}#fill{height:100%;background:#f8ead8;transform:scaleX(.02);transform-origin:0 50%;transition:transform .5s ease-out}
+@media(prefers-reduced-motion:reduce){.card,#hint,#beat,#load,body::before,body::after{transition-duration:.01s}#load i{animation:none}}
 </style>
 </head>
-<body class="title">
+<body class="title loading">
+<div id="load" role="status"><i></i><p>Gathering the storm</p><div id="bar"><div id="fill"></div></div></div>
 <canvas id="view" tabindex="0" aria-label="A painted storm. You steer a wisp of vapor, then a snowflake or a raindrop, then a leaf on a creek."></canvas>
 <div id="meter"><span id="fps">--</span> frames a second, slowest <span id="worst">--</span>. Quality: <span id="quality">medium</span></div>
 <div id="levels" role="group" aria-label="Picture quality"><button data-t="auto" aria-pressed="true">Auto</button><button data-t="4">Lowest</button><button data-t="3">Low</button><button data-t="2">Medium</button><button data-t="1">High</button><button data-t="0">Highest</button></div>
@@ -62,6 +68,10 @@ nav button{padding:0 12px;opacity:.8}nav button:hover{opacity:1}
 <button id="test">Run speed test</button><div id="results" role="status"></div>
 </div>
 <div id="broken"><p>This browser couldn't start the 3D view. Try a newer browser or reload the page.</p></div>
-<script type="module" src="src/main.js"></script>
+<script>
+const lost = () => { if (document.body.classList.contains('loading')) document.body.className = 'broken'; };
+addEventListener('error', (e) => { if (/\/src\//.test(e.filename)) lost(); });
+</script>
+<script type="module" src="src/main.js?v=2" onerror="lost()"></script>
 </body>
 </html>
