@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Drop</title>
+<meta name="description" content="A painterly 3D journey. Ride a drop of water from an ocean storm to the mountains, down the river, and on to the sea.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1220;color:#f6efe6;color-scheme:dark;font:17px/1.5 Marcellus,"Palatino Linotype",Palatino,serif;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0;user-select:none;-webkit-user-select:none}
+.fly canvas{cursor:none}
+.card{z-index:2;position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:clamp(24px,7vw,96px);opacity:0;visibility:hidden;transition:opacity 1.4s,visibility 1.4s;pointer-events:none;text-shadow:0 1px 18px #0b1020cc}
+.title.ready #title,.done #end,.paused #halt{opacity:1;visibility:visible;pointer-events:auto}
+h1,h2{margin:0;font-weight:400;font-size:clamp(52px,10vw,124px);line-height:1;letter-spacing:-.01em}
+h2{font-size:clamp(40px,7vw,84px)}
+.card p{margin:14px 0 26px;max-width:34em;font-size:clamp(17px,2vw,21px)}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;cursor:pointer}
+.go{font-size:20px;padding:10px 30px;border-radius:99px;background:#f8ead8;color:#1c2338;text-shadow:none;transition:background .2s}
+.go:hover{background:#fff}
+.pick{margin-top:14px;font-size:17px;text-decoration:underline;text-underline-offset:4px}#skip{margin-top:12px;font-size:17px}#skip button{padding:0 10px;text-decoration:underline;text-underline-offset:4px}
+button:focus-visible{outline:3px solid #ffcf9e;outline-offset:3px}
+#end p{max-width:24em}#back{margin-top:12px}#back[hidden]{display:none}
+#hint,#beat{z-index:2;position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:min(88vw,30em);text-align:center;text-wrap:balance;padding:.25em .9em}
+#hint::before,#beat::before{content:'';position:absolute;z-index:-1;inset:-.1em -.3em;background:#0b1020;opacity:.64;filter:blur(13px);border-radius:46% 54% 50% 50%/60% 52% 48% 40%}
+#beat{top:27vh;max-width:min(88vw,17em);font-size:clamp(30px,4.6vw,58px);line-height:1.2;opacity:0;transition:opacity .7s;pointer-events:none;text-shadow:0 0 18px #0b1020,0 1px 4px #0b1020}
+#beat.title{font-size:clamp(46px,8vw,100px)}#beat::before{opacity:.5;filter:blur(26px)}#beat.title::before{opacity:.42;inset:-.25em -.7em;filter:blur(44px)}
+.beat #beat{opacity:1}.beat #hint{opacity:0}
+#hint{bottom:9vh;font-size:clamp(19px,2.4vw,27px);opacity:0;transition:opacity .35s;pointer-events:none;text-shadow:0 0 14px #0b1020,0 1px 3px #0b1020}
+#hint.show{opacity:1}
+body::before,body::after{content:'';position:fixed;z-index:1;left:0;right:0;height:10vh;background:#05070d;pointer-events:none;transition:transform 1.1s cubic-bezier(.4,0,.2,1)}
+body::before{top:0;transform:translateY(-101%)}body::after{bottom:0;transform:translateY(101%)}
+.scene::before,.scene::after{transform:none}.scene #hint{bottom:13vh}#hint.high,.scene #hint.high{bottom:auto;top:15vh}
+nav{z-index:2;position:fixed;top:10px;right:14px;display:flex;gap:6px;font-size:15px;text-shadow:0 0 8px #0b1020}
+nav button{padding:0 12px;opacity:.8}nav button:hover{opacity:1}
+#pause{display:none}.fly #pause{display:block}
+#meter{position:fixed;left:18px;top:20px;font-size:14px;opacity:.7;text-shadow:0 0 8px #0b1020}
+#panel{position:fixed;z-index:3;top:58px;right:14px;width:290px;max-height:calc(100vh - 72px);overflow:auto;max-width:calc(100vw - 28px);padding:16px 18px;background:#141b30e8;border-radius:14px;font-size:16px}
+#panel[hidden]{display:none}#panel label{display:flex;justify-content:space-between}#panel input{width:100%;height:36px;margin:0 0 8px;accent-color:#ffcf9e}
+#levels{z-index:2;position:fixed;left:14px;top:46px;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(100vw - 28px);font-size:14px;touch-action:manipulation}
+#levels button{padding:0 12px;border-radius:99px;background:#141b3099;user-select:none;-webkit-user-select:none}#levels button[aria-pressed=true]{background:#f8ead8;color:#1c2338}
+#test{width:100%;border:1px solid #f8ead8;border-radius:99px;margin-top:12px}#results{white-space:pre-line;font:14px/1.6 system-ui,sans-serif;margin-top:8px}
+#first{width:100%;background:#f8ead8;color:#1c2338;border-radius:99px}#panel small{display:block;text-align:center;margin-top:6px;font-size:14px;opacity:.8}
+#broken{display:none;position:fixed;inset:0;place-content:center;text-align:center;padding:24px;background:#141b30}.broken #broken{display:grid}
+@media(prefers-reduced-motion:reduce){.card,#hint,#beat,body::before,body::after{transition-duration:.01s}}
+</style>
+</head>
+<body class="title">
+<canvas id="view" tabindex="0" aria-label="A painted storm. You steer a wisp of vapor, then a snowflake or a raindrop, then a leaf on a creek."></canvas>
+<div id="meter"><span id="fps">--</span> frames a second, slowest <span id="worst">--</span>. Quality: <span id="quality">medium</span></div>
+<div id="levels" role="group" aria-label="Picture quality"><button data-t="auto" aria-pressed="true">Auto</button><button data-t="4">Lowest</button><button data-t="3">Low</button><button data-t="2">Medium</button><button data-t="1">High</button><button data-t="0">Highest</button></div>
+<div id="hint" role="status"></div><div id="beat" role="status"></div>
+<section class="card" id="title"><h1>The Storm</h1><p>You are a wisp of vapor over the Pacific. The wind is going to the mountains.</p><button class="go" id="begin">Begin</button><div id="skip">Or skip to The Fall <button id="to-snow">as snow</button><button id="to-rain">as rain</button> <button id="to-melt">The Melt</button> <button id="to-dam">The Dam</button> <button id="to-river">The River</button> <button id="to-delta">The Delta</button> or <button id="to-aqueduct">The Aqueduct</button></div></section>
+<section class="card" id="end"><h2 id="fate">You fall as snow</h2><p id="other"></p><button class="go" id="again">Fly again</button><button class="go" id="back" hidden>Back to the canal</button><button class="pick">Choose where to start</button></section>
+<section class="card" id="halt"><h2>Paused</h2><p></p><button class="go" id="resume">Keep flying</button><button class="pick">Choose where to start</button></section>
+<nav><button id="brush" aria-expanded="false" aria-controls="panel">Brushstrokes</button><button id="sound" aria-pressed="true">Sound on</button><button id="pause">Pause</button></nav>
+<div id="panel" hidden>
+<label for="strength">Stroke strength <output id="strengthOut"></output></label><input type="range" id="strength" min="0" max="100" step="5">
+<label for="drift">Stroke movement <output id="driftOut"></output></label><input type="range" id="drift" min="0" max="100" step="5">
+<button id="first" aria-pressed="false">Show the first version</button><small>or press B while flying</small>
+<button id="test">Run speed test</button><div id="results" role="status"></div>
+</div>
+<div id="broken"><p>This browser couldn't start the 3D view. Try a newer browser or reload the page.</p></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

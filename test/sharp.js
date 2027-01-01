@@ -1,0 +1,2 @@
+const { open } = require('./shot.js'); (async () => { const { p, close } = await open({ viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 2 });
+ await p.evaluate((t) => { const S = storm; S.setTier(t); S.begin(); S.state.s = 1850; S.state.gathered = 20; for (let i = 0; i < 12; i++) S.step(0.033); S.state.fade = 0; S.draw(); }, +process.env.TIER); await p.screenshot({ path: process.env.OUT }); await close(); })();

@@ -1,0 +1,4 @@
+// eight pictures, a third of a second apart, to see how something moves: node strip.js <place> <name> [gap]
+const { open } = require('./shot.js'); (async () => { const { p, close } = await open({ viewport: { width: 800, height: 520 } }); await p.addStyleTag({ content: '.card,#levels,#hint,#meter,nav{display:none!important}' }); const [, , at, name, gap = 20] = process.argv;
+ await p.evaluate((v) => { const S = storm; S.setTier(1); S.begin(); S.wake(); S.river.t = 9; S.river.s = v - 70; let n = 0; while (S.river.s < v && n++ < 3000) S.step(0.0167); S.state.fade = 0; }, +at);
+ for (let i = 0; i < 8; i++) { await p.evaluate((g) => { for (let k = 0; k < g; k++) storm.step(0.0167); storm.draw(); }, +gap); await p.screenshot({ path: `st-${name}-${i}.png` }); } await close(); })().catch((e) => { console.log('ERR', e.message.slice(0, 900)); process.exit(1); });

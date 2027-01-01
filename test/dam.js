@@ -1,0 +1,5 @@
+const { open } = require('./shot.js'); (async () => { const { p, close } = await open({ viewport: { width: 1100, height: 720 } }); await p.addStyleTag({ content: '.card,#levels,#hint{display:none!important}' });
+ await p.evaluate(() => { storm.setTier(+(1)); storm.begin(); storm.sink(); }); console.log(JSON.stringify(await p.evaluate(() => storm.dam.S)));
+ const at = (process.argv[2] || '5t,12t,90,170,240,300,345').split(','); let i = 0;
+ for (const a of at) { await p.evaluate((a) => { const d = storm.dam, st = storm.state; const S = d.S, m = a.match(/^([a-z]+)?([+-]?[\d.]+)?(t|r)?$/); let n = 0; if (m[3] === 't') while (d.t < +m[2] && n++ < 4000) storm.step(0.025); else if (m[3] === 'r') while (d.rest < +m[2] && n++ < 6000) storm.step(0.025); else { const to = (m[1] ? S[m[1]] : 0) + (+m[2] || 0); while (d.s < to && n++ < 6000) { st.tx = 0.3 * Math.sin(d.t * 0.5); st.ty = 0.3 * Math.cos(d.t * 0.4); storm.step(0.02); } } st.fade = 0; storm.draw(); }, a); await p.screenshot({ path: `d-${i++}.png` }); }
+ await close(); })().catch((e) => { console.log('ERR', e.message.slice(0, 1500)); process.exit(1); });
